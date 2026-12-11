@@ -1,0 +1,285 @@
+% Build with XeLaTeX or Tectonic. Keep the assets directory beside this file.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[left=.87in,right=.87in,top=.78in,bottom=.86in,footskip=.36in]{geometry}
+\usepackage{fontspec,graphicx,booktabs,array,xcolor,hyperref}
+\setmainfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf,
+ ItalicFont=texgyretermes-italic.otf,BoldItalicFont=texgyretermes-bolditalic.otf,Ligatures=NoCommon]
+\newfontfamily\APLSymbol{DejaVuSans.ttf}[ItalicFont=DejaVuSans-Oblique.ttf]
+\let\ArrowSymbol\APLSymbol
+\definecolor{ink}{HTML}{19242B}
+\definecolor{linkink}{HTML}{174A68}
+\hypersetup{colorlinks=true,urlcolor=linkink,pdfborder={0 0 0},
+ pdftitle={Grid Stability Predictions With Logistic Regression Models and Multi-Layer Perceptrons},
+ pdfauthor={Getty Miller and Anjal Karki}}
+\urlstyle{same}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus .5pt minus .5pt}
+\linespread{1.06}
+\raggedbottom
+\hyphenpenalty=10000 \exhyphenpenalty=100
+\setlength{\emergencystretch}{2em}
+\clubpenalty=7000 \widowpenalty=7000
+\newcommand{\ReportTitle}[2]{%
+  {\raggedright\color{ink}\bfseries\fontsize{21}{24}\selectfont #1\par}%
+  \nopagebreak{\raggedright\setlength{\parskip}{2pt}\noindent
+    \textsubscript{\normalfont\fontsize{12}{14}\selectfont #2}\par}\vspace{3pt}}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-13pt plus -2pt}{4pt}
+  {\normalfont\color{ink}\bfseries\fontsize{16}{19}\selectfont\raggedright}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-10pt plus -2pt}{3pt}
+  {\normalfont\color{ink}\bfseries\fontsize{12.5}{15}\selectfont\raggedright}}
+\makeatother
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\TableFont}{\fontsize{10}{12.3}\selectfont\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.12}}
+\newenvironment{exhibit}{\par\addvspace{6pt}\noindent\begin{minipage}{\linewidth}\centering}
+  {\end{minipage}\par\addvspace{6pt}}
+\newcommand{\FigureCaption}[2]{\par\vspace{5pt}{\raggedright\fontsize{9.7}{12}\selectfont\textbf{#1} \textit{#2}\par}}
+\newcommand{\Definition}[1]{\par\begingroup\setlength{\parskip}{2pt}\leftskip=1em\hangindent=1em\hangafter=1 #1\par\endgroup}
+\begin{document}
+\ReportTitle{Grid Stability Predictions With Logistic Regression Models and Multi-Layer Perceptrons}{Getty Miller and Anjal Karki}
+
+\section*{1. Introduction and Question}
+
+Grid stability and reliability is an essential aspect of modern electrical infrastructure. Alternating current electrical grids must operate at a standard frequency, which requires continuous balance between the production and usage of energy. When consumption is greater than production, the frequency tends to fall, and when production is greater than consumption, the frequency tends to increase. Grid stability is the capability of the system to return to baseline after a disturbance to either the consumption or production of energy[1]. The conventional method to address this is in demand-driven electrical production–when a consumer requires more energy, the grid provider responds by providing the appropriate amount, either through production, drawing out of storage, or importing[2]. The goal of utilizing machine learning techniques in predicting grid stability is to create a warning when the grid reaches configurations that could produce unstable states. If a warning is produced with enough lead time, grid providers can respond appropriately. To test a variety of methods on this, we studied the question of if a Multilayer Perceptron (MLP) neural network predicts electrical grid stability more accurately than a traditional logistic regression model given fine-tuned hyperparameters? This allows us to investigate whether the grid can accurately be modeled using a linear only approach, or if non-linearities must be applied.
+
+\section*{2. Data}
+
+We will use the Electrical Grid Stability Simulated Data dataset from the UCI Machine Learning
+Repository. The data was synthetically generated using Latin Hypercube Sampling to create 10,000 unique parameter configurations, with stability determined by evaluation of each parameter configuration over a governing delay differential equation[3]. As this data is synthetically generated, it includes inherent limitations. The descriptive power of the data, and thus the predictive power of any models trained on the data, are limited by the assumptions included in the model used to generate the dataset. In this case, the assumptions taken in during data generation fall into two main categories. The first, parameter assumptions, are as follows:
+
+\Definition{ \textit{T} - The time window over which each grid frequency is averaged is fixed at 2 seconds. This means that each individual participant determines electricity prices using measurement intervals, and that the dataset does not account for participants using different methods of smoothing frequency fluctuations. }
+
+\Definition{\textit{K} - The coupling strength between connected grid nodes is fixed at 8 \(\mathrm{s}^{-2}\) This means that every connected individual participant has an equally strong electrical connection. This dataset does not account for differences in power delivery.}
+
+\Definition{\textit{{\APLSymbol ⍺} }- The intrinsic damping coefficient, governing how quickly frequency deviations dissipate is fixed at 0.1s\textasciicircum{}-1 This means that all individual participants have the same resistance to frequency fluctuations. This dataset does not account for differences in how individual consumers or producers manage changes in frequency.}
+
+The second, structural assumptions, are as follows:\par\nopagebreak[4]
+
+\begin{exhibit}
+\includegraphics[width=.41\linewidth]{assets/figure-1.png}
+\FigureCaption{Figure 1.}{The grid architecture used to synthesize the simulated data.}
+\end{exhibit}
+
+\begin{enumerate}
+\setlength{\itemsep}{3pt}\setlength{\parsep}{0pt}
+\item The samples only include a single network topology of one producer, three consumers. As shown in figure 1, the consumers have no direct connection, and each connection from the producer to the consumer is weighted with K (8 \(\mathrm{s}^{-2}\)).
+
+\item The data simulation assumes constant voltage amplitudes. Electrical power transmission between two nodes can be expressed as \(P_{jk}=V_{j}V_{k}/X_{jk}\,sin(\theta_{j}-\theta_{k})\). This assumes instabilities in \(V_{j}\) and \(V_{k}\), implying no instabilities in grid infrastructure or power generation. 
+
+\item Each grid participant is modeled as a rotating mass, implying that each participant is modeled as a conventional generator. This matters as generators contain rotating components that store kinetic energy, meaning that when consumption exceeds production, energy is drawn from these masses, slowing them down. This is a small inherent buffer against frequency changes. This limits the data as many grid participants are non-rotational–including solar panels, electrical devices, and other modern energy applications–none of which provide an inherent buffer against instabilities.
+
+\item The data simulation omits conventional grid control mechanisms. Real electrical grids have infrastructure built to actively maintain stability, which this simulation does not account for. This means that a sample classified as unstable in the dataset may be stabilized by real infrastructure mechanisms. 
+\end{enumerate}
+
+The dataset includes 14 variables–12 features and 2 output variables. The features are as follows:\par\nopagebreak[4]
+
+\Definition{\textit{\(\tau_{1}\) }- Reaction time of the producer to changes in electricity price}
+
+\Definition{\textit{\(\tau_{2}\) }- Reaction time of consumer 1}
+
+\Definition{\textit{\(\tau_{3}\) }- Reaction time of consumer 2}
+
+\Definition{\textit{\(\tau_{4}\) }- Reaction time of consumer 3}
+
+\Definition{\textit{\(p_{1}\) -  }The amount of power produced by the producer}
+
+\Definition{\textit{\(p_{2}\)} - The amount of power used by consumer 1}
+
+\Definition{\textit{\(p_{3}\)} - The amount of power used by consumer 2}
+
+\Definition{\textit{\(p_{4}\)} - The amount of power used by consumer 3}
+
+\Definition{\(g_{1}\) - Price response coefficient. How much the producer changes its power output in response to price changes}
+
+\Definition{\(g_{2}\) - How much consumer 1 changes its power demand in response to price changes}
+
+\Definition{\(g_{3}\) - How much consumer 2 changes its power demand in response to price changes}
+
+\Definition{\(g_{4}\) - How much consumer 3 changes its power demand in response to price changes}
+
+The output variables are as follows:\par\nopagebreak[4]
+
+\Definition{Stab - A continuous stability score where negative values indicate disturbance decay and positive values indicate at least one disturbance growing.}
+
+\Definition{Stabf - A binary grid stability classification of ‘unstable’ or ‘stable’}
+
+The dataset is licensed under the Creative Commons Attribution 4.0 (CC BY 4.0) license and can be accessed at \nolinkurl{https://archive.ics.uci.edu/dataset/471/electrical+grid+stability+simulated+data}.
+
+\section*{3. Methods}
+
+\subsection*{3.1 Overview}
+
+We trained and evaluated logistic regression and multilayer perceptron (MLP) models on predicting the stability of simulated electrical grids. We implemented both models in PyTorch and used scikit-learn for evaluation and data cleanup. After training and ranking, a single candidate from each model type was chosen for comparison. 
+
+\subsection*{3.2 Data Preparation}
+
+All 10,000 simulations were used with the stab output variable and \(p_{1}\) feature removed for redundancy. The numerical stab score was removed as the stabf stability score is derived from it. The \(p_{1}\) score was removed as it can be determined by the \(p_{2}\)-\(p_{4}\) through the power-balance equation. The data was stratified with a 70/15/15 split on train/test/validation with seed 42. Validation and test data are held out for evaluation. 
+
+\subsection*{3.3 Logistic Regression}
+
+The baseline is a logistic regression model with a single affine layer with 11 input features and one output logit, as is demonstrated in figure 2. The model architecture was held constant across runs, and each candidate was trained on 200 full-batch epochs with binary cross entropy as the loss function. The tunable hyperparameters were four L2 penalty coefficients (0, 0.1, 0.01, 0.001), three learning rates (0.01, 0.001, 0.0001), and two optimizer options (Adam and stochastic gradient descent with momentum 0.9). This results in 24 configurations over 3 seeds (42, 43, 44). Candidates were ranked on the unstable-class F1 score on validation data with a 0.5 threshold, where a score below the threshold was classified as stable, and a score above the threshold was classified as unstable.
+
+\begin{exhibit}
+\begingroup
+\setlength{\unitlength}{1pt}
+\newcommand{\NodeTau}[1]{\makebox(0,0){\color{white}\rule{48pt}{26pt}}%
+  \makebox(0,0){\scalebox{2.25}{\normalsize\(\tau_{#1}\)}}}
+\resizebox{.64\linewidth}{!}{%
+  \begin{picture}(1166,798)
+    \put(0,0){\includegraphics[width=1166pt,height=798pt]{assets/figure-2.png}}
+    \put(48,760){\NodeTau{1}}
+    \put(48,688){\NodeTau{2}}
+    \put(48,616){\NodeTau{3}}
+    \put(48,544){\NodeTau{4}}
+  \end{picture}}%
+\endgroup
+\FigureCaption{Figure 2.}{The LRM architecture used in this experiment.}
+\end{exhibit}
+
+\subsection*{3.4 Multi-Layer Perceptron}
+
+The proposed model is a fully connected feedforward neural network with 11 input variables and one output logit. Each hidden layer consists of a linear layer and a ReLU activation. This allows the model to learn non-linear relationships between the features. The architecture selected has two hidden layers with 128 and 64 units (around 10,000 trainable parameters).
+
+Each candidate was trained using binary cross-entropy as loss function, with mini-batches of 64 samples for a maximum of 200 epochs. After each epoch the model was evaluated on validation data and weights of the epoch with best unstable-class F1 score were saved. Training stopped early if the validation F1 score showed no improvement over 20 epochs. The test data was never utilized for training, early stopping, or selecting models. The MLP used identical splits to the logistic regression model, with the scaler fitted only on training data, while each seed also fixed the network\textquotesingle{}s initial weights and the sequence of training batches.
+
+The adjustable hyperparameters comprised four hidden-layer configurations (a single layer containing 32 units, a single layer containing 64 units, two layers containing 64 and 64 units, and two layers containing 128 and 64 units), three learning rates (0.01, 0.001, and 0.0001), and two optimizer choices (Adam and stochastic gradient descent using momentum 0.9). This yields 24 configurations across 3 seeds (42, 43, 44), matching the logistic regression model\textquotesingle{}s tuning budget. Candidates were ranked by the average unstable-class F1 score on validation data across all three seeds. The best model was composed of two hidden layers (128 and 64 units), momentum stochastic gradient descent and a learning rate of 0.01, and achieved a mean validation F1 score of 0.974.
+
+\begin{exhibit}
+\includegraphics[width=.96\linewidth]{assets/figure-3.png}
+\FigureCaption{Figure 3.}{The MLP architecture used in this experiment.}
+\end{exhibit}
+
+\subsection*{3.5 Classification Threshold and Evaluation}
+
+After ranking, the best hyperparameter configuration of the logistic regression model is evaluated to find the optimal threshold for classification. This is a shared threshold that is also used for evaluation of the multi-layer perceptron. The shared threshold is used to evaluate the highest ranked configuration of each model type on the unstable-class F1 score.
+
+\section*{4. Results}
+
+\subsection*{4.1 logistic regression Model Results}
+
+\begin{exhibit}
+\TableFont
+\begin{tabular}{@{}L{.15\linewidth}*{4}{R{.154\linewidth}}R{\dimexpr.234\linewidth-10\tabcolsep\relax}@{}}
+\toprule
+\textbf{\textbf{Training seed}} & \textbf{\textbf{Stable Flagged as Stable}} & \textbf{\textbf{Stable Flagged as Unstable}} & \textbf{\textbf{Unstable Flagged as Stable}} & \textbf{\textbf{Unstable Flagged as Unstable}} & \textbf{\textbf{Total errors}} \\
+\midrule
+42 & 298 & 245 & 46 & 911 & 291 \\
+\addlinespace[2pt]
+43 & 303 & 240 & 48 & 909 & 288 \\
+\addlinespace[2pt]
+44 & 297 & 246 & 46 & 911 & 292 \\
+\addlinespace[2pt]
+\midrule
+\textbf{Total across runs} & \textbf{898} & \textbf{731} & \textbf{140} & \textbf{2,731} & \textbf{871} \\
+\bottomrule
+\end{tabular}
+\FigureCaption{Figure 4.}{LRM confusion matrix evaluation on test data across seeds using a 0.48 decision boundary.}
+\end{exhibit}
+
+The logistic regression model had an unstable-class F1 score of 0.8625, accuracy of 80.64\%, precision of 78.89\%, and recall of 95.12\%.
+
+\begin{exhibit}
+\includegraphics[width=1\linewidth]{assets/figure-5.png}
+\FigureCaption{Figure 5.}{LRM test-set confusion matrices for seeds 42, 43 and 44. }
+\end{exhibit}
+
+\subsection*{4.2 logistic regression Model Error Analysis}
+
+The model falsely labeled 44.87\% of stable cases as unstable, and labeled 4.88\% of unstable cases as stable. Overall, 83.93\% of the model\textquotesingle{}s errors were false alarms, and across all three seeds, the same 238 out of 543 stable test cases were flagged. This shows it is highly biased towards false-alarms. Additionally, all three seeds assigned positive weights to the four reaction time and response to price coefficients. Increasing any one of these inputs raises the likelihood of predicting a sample to be unstable when inputs are held fixed. Raising the classification threshold from 0.48 to 0.5 removed 63 false alarms, but added 39 missed instabilities. This was chosen as false alarms were assumed to be less harmful than missed instabilities, thus missed instabilities had higher weights.
+
+\subsection*{4.3 Multi-Layer Perceptron Results}
+
+\begin{exhibit}
+\TableFont
+\begin{tabular}{@{}L{.15\linewidth}*{4}{R{.154\linewidth}}R{\dimexpr.234\linewidth-10\tabcolsep\relax}@{}}
+\toprule
+\textbf{\textbf{Training seed}} & \textbf{\textbf{Stable flagged as stable}} & \textbf{\textbf{Stable flagged as unstable}} & \textbf{\textbf{Unstable flagged as stable}} & \textbf{\textbf{Unstable flagged as unstable}} & \textbf{\textbf{Total errors}} \\
+\midrule
+42 & 521 & 22 & 20 & 937 & 42 \\
+\addlinespace[2pt]
+43 & 531 & 12 & 38 & 919 & 50 \\
+\addlinespace[2pt]
+44 & 520 & 23 & 20 & 937 & 43 \\
+\addlinespace[2pt]
+\midrule
+\textbf{Total across runs} & \textbf{1,572} & \textbf{57} & \textbf{78} & \textbf{2,793} & \textbf{135} \\
+\bottomrule
+\end{tabular}
+\FigureCaption{Figure 6.}{Multi-layer perceptron confusion matrix evaluation on test data across seeds using a 0.48 decision boundary }
+\end{exhibit}
+
+The multi-layer perceptron had an unstable-class F1 score of 0.976 ± 0.003 (mean ± standard deviation across seeds 42, 43 and 44), accuracy of 97.00\%, precision of 98.01\%, and recall of 97.28\% at the shared threshold of 0.48. Across the three seeds it made 135 errors, compared with 871 for the logistic regression model. The low spread between seeds shows that the result does not depend on a particular split or weight initialization. 
+
+\begin{exhibit}
+\includegraphics[width=1\linewidth]{assets/figure-7.png}
+\FigureCaption{Figure 7.}{MLP test-set confusion matrices for seeds 42, 43 and 44.}
+\end{exhibit}
+
+\subsection*{4.4 Multi-Layer Perceptron Error Analysis}
+
+The model falsely labeled 3.50\% of stable cases as unstable and labeled 2.72\% of unstable cases as stable. Unlike the logistic regression model, whose errors were 83.93\% false alarms, the multi-layer perceptron\textquotesingle{}s errors were split more evenly: 42.22\% were false alarms and 57.78\% were missed instabilities.
+
+Only 12 of the 1,500 test cases were misclassified by all three seeds, and 1,413 were classified correctly by every seed. Of the 12 persistent errors, 8 were missed instabilities and 4 were false alarms. These were not borderline cases: their average predicted probability was 0.42 away from the 0.48 threshold, so changing the threshold would not have fixed them.
+
+The persistent errors had faster reaction times for consumers 1 and 3 than typical cases (mean \(\tau_{2}\) of 4.37 versus 5.29, and mean \(\tau_{4}\) of 4.06 versus 5.37). All other features differed by less than 0.25. This suggests the model struggles in a region of the parameter space where faster consumer reactions change the outcome and training examples are scarce. With only 12 cases, this pattern is suggestive rather than conclusive.
+
+\subsection*{4.5 Comparison}
+
+The multi-layer perceptron obtained a higher F1 score for the unstable class than logistic regression—0.976 versus 0.8625, a gain of 0.114. To determine whether this difference was affected by the particular cases in the test set, we bootstrapped both models on the same 1,500 test cases and resampled them with replacement 5,000 times. For each resample, we recalculated the mean F1 score across seeds for both models and recorded the difference.
+
+The 95\% confidence interval for this difference was [0.099, 0.130]. Since the interval is entirely above zero, test-set sampling noise does not account for the improvement, supporting our hypothesis that a model capable of learning non-linear relationships predicts grid stability in this dataset more accurately than a linear model.
+
+\section*{5. Model Card}
+
+\begin{exhibit}
+\TableFont
+\begin{tabular}{@{}L{.21\linewidth}L{\dimexpr.79\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{\textbf{Field}} & \textbf{\textbf{Content}} \\
+\midrule
+\textbf{Model summary} & PyTorch MLP: 11 inputs {\ArrowSymbol →} 128 {\ArrowSymbol →} 64 hidden units (ReLU) {\ArrowSymbol →} 1 output; about 10,000 parameters. SGD with momentum, learning rate 0.01, early stopping on validation F1. Trained on seeds 42, 43, 44.  \\
+\addlinespace[2pt]
+\textbf{Intended use} & The model is intended to predict simulated grid instabilities, and may or may not extend to real simple grids. It is not intended to be a standalone failsafe against grid failures. \\
+\addlinespace[2pt]
+\textbf{Training data} & UCI Electrical Grid Stability Simulated Data (CC BY 4.0): 10,000 simulated cases, 7,000 used for training; 63.8\% unstable. One 4-node grid topology, simulated only.  \\
+\addlinespace[2pt]
+\textbf{Evaluation} & 1,500-case test set, threshold 0.48. F1 0.976 ± 0.003, accuracy 0.970, precision 0.980, recall 0.973 (3 seeds). +0.114 F1 over logistic regression, 95\% CI [0.099, 0.130].  \\
+\addlinespace[2pt]
+\textbf{Known limitations} & 12 test cases wrong on every seed (8 missed instabilities, 4 false alarms), all confidently wrong; these cases have unusually fast reaction times for consumers 1 and 3. Untested on real grids.  \\
+\addlinespace[2pt]
+\textbf{Ethical considerations} & The model is biased towards false alarms, as false alarms are safer than missed failures. \\
+\bottomrule
+\end{tabular}
+\end{exhibit}
+
+\section*{6. AI Usage}
+
+GPT-6.2 Sol on max effort and Claude were used to review code syntax and concepts, retrieve and summarize literature, answer conceptual questions about the electrical grid and related physics, and to format the final draft into LaTeX. Generative AI was not used to draft the prose of this paper or in designing research direction.
+
+\section*{7. Contributions}
+
+\subsection*{7.1 Getty Miller}
+
+Getty downloaded and documented the dataset, built the preprocessing pipeline with a stratification split, and excluded the \(p_{1}\) and stab scores. He implemented, trained, and
+fine-tuned the logistic regression model across all planned experimental seeds with 24 hyperparameter configurations. He then evaluated the logistic regression model based on a  shared threshold that was found by evaluating model performance for each cutoff between 0 and 1. He then ran final evaluations on the logistic regression model, reporting the unstable-class F1, precision, recall, accuracy, confusion matrices, and ran the MLP vs LRM paired bootstrap using Anjal’s data. Additionally, he drafted the introduction, data, and AI usage sections of the paper.
+
+\subsection*{7.2 Anjal Karki}
+
+Anjal implemented the multi-layer perceptron in Multi\_Layer\_Perceptron.ipynb and matched its preprocessing with the logistic regression pipeline so that the shared 0.48 threshold, features, seeds (42, 43, 44), and 70/15/15 splits were utilized in both models. He used 24 different hyperparameter combinations to train and fine-tune the multi-layer perceptron over all intended experimental seeds, and he chose the final model based on mean validation F1. He then performed final evaluations on the test set and reported the unstable-class F1, precision, recall, accuracy, and confusion matrices after saving its validation and test predictions for the paired bootstrap comparison. Before producing the final results, he also performed the multi-layer perceptron error analysis and identified and fixed a mismatched data split from a previous run. 
+
+\begin{thebibliography}{9}
+\raggedright\setlength{\itemsep}{7pt}
+
+\bibitem{arzamasov2018}
+V. Arzamasov, K. Böhm, and P. Jochem, “\href{https://dbis.ipd.kit.edu/download/DSGC_simulations.pdf}{Towards Concise Models of Grid Stability},” in \textit{2018 IEEE International Conference on Communications, Control, and Computing Technologies for Smart Grids (SmartGridComm)}, Aalborg, Denmark, Oct. 2018, pp. 1–6, doi: \href{https://doi.org/10.1109/SmartGridComm.2018.8587498}{10.1109/SmartGridComm.2018.8587498}.
+
+\bibitem{schaefer2015}
+B. Schäfer, M. Matthiae, M. Timme, and D. Witthaut, “\href{https://iopscience.iop.org/article/10.1088/1367-2630/17/1/015002/pdf}{Decentral Smart Grid Control},” \textit{New Journal of Physics}, vol. 17, no. 1, Art. no. 015002, Jan. 2015, doi: \href{https://doi.org/10.1088/1367-2630/17/1/015002}{10.1088/1367-2630/17/1/015002}.
+
+\bibitem{schaefer2016}
+B. Schäfer, C. Grabow, S. Auer, J. Kurths, D. Witthaut, and M. Timme, “\href{https://arxiv.org/pdf/1508.02217}{Taming instabilities in power grid networks by decentralized control},” \textit{The European Physical Journal Special Topics}, vol. 225, no. 3, pp. 569–582, May 2016, doi: \href{https://doi.org/10.1140/epjst/e2015-50136-y}{10.1140/epjst/e2015-50136-y}.
+
+\end{thebibliography}
+
+\end{document}
