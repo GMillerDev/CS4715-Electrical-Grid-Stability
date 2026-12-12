@@ -1,21 +1,36 @@
-# CS4715-Electrical-Grid-Stability
-
+# CS4715 - Electrical Grid Stability
 Final Project for CS4715 - Deep Learning
-This project analyzes electrical grid stability over a simulated dataset comparing linear regression versus multi-layer perceptrons.
 
-All code was developed in Google Colab and pushed to GitHub after completion.
+This project compares logistic regression and a multi-layer perceptron
+for predicting electrical grid stability using simulated data.
 
 ## Reproduction
 
-Both notebooks run in Google Colab. For each notebook, upload
-requirements.txt and data/Data_Cleaned.csv to session storage and run:
+Both notebooks run in Google Colab. Upload `data/Data_Cleaned.csv`
+to each notebook's session storage.
 
+### Multi-Layer Perceptron
+
+1. Open `src/Multi_Layer_Perceptron_.ipynb`.
+2. Upload `Anjalrequirements.txt` and run the following in a new cell:
+
+```python
+%pip install -r /content/Anjalrequirements.txt
+```
+
+3. Run all cells and download `mlp_predictions.csv`.
+
+### Logistic Regression and Paired Bootstrap
+
+1. Open `src/Logistic_Regression_Model.ipynb`.
+2. Upload `mlp_predictions.csv` and `requirements.txt`.
+3. Run the following in a new cell:
+
+```python
 %pip install -r /content/requirements.txt
+```
 
-1. Open src/Multi_Layer_Perceptron_.ipynb and run all cells.
-2. Download the generated mlp_predictions.csv.
-3. Open src/Logistic_Regression_Model.ipynb and upload mlp_predictions.csv.
-4. Replace Cell 3 with `data_dir = "/content/"` and run all cells.
+4. Run all cells.
 
-Random seeds are fixed at 42, 43, and 44. The paired bootstrap uses
+Both models use seeds 42, 43, and 44. The paired bootstrap uses
 seed 2026 and 5,000 resamples.
