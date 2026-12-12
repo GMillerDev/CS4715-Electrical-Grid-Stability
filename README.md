@@ -12,10 +12,10 @@ to each notebook's session storage.
 ### Multi-Layer Perceptron
 
 1. Open `src/Multi_Layer_Perceptron_.ipynb`.
-2. Upload `Anjalrequirements.txt` and run the following in a new cell:
+2. Upload `requirements.txt` and run the following in a new cell:
 
 ```python
-%pip install -r /content/Anjalrequirements.txt
+%pip install -r /content/requirements.txt
 ```
 
 3. Run all cells and download `mlp_predictions.csv`.
